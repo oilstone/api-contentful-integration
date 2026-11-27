@@ -23,6 +23,16 @@ return [
     'debug' => (bool) env('CONTENTFUL_DEBUG', false),
 
     /**
+     * HTTP timeouts in seconds for requests to Contentful. connectTimeout covers the TCP connection
+     * and TLS handshake. The Management API gets its own, longer limit for uploads and bulk changes.
+     */
+    'http' => [
+        'connectTimeout' => (float) env('CONTENTFUL_HTTP_CONNECT_TIMEOUT', 5),
+        'timeout' => (float) env('CONTENTFUL_HTTP_TIMEOUT', 10),
+        'managementTimeout' => (float) env('CONTENTFUL_MANAGEMENT_HTTP_TIMEOUT', 30),
+    ],
+
+    /**
      * PSR-6 cache pool configuration
      */
     'cache' => [
@@ -59,6 +69,13 @@ return [
          * Lifetime of cached query results.
          */
         'queryTtl' => (int) env('CONTENTFUL_QUERY_CACHE_TTL', 300),
+
+        /*
+         * How long an expired query result may still be served while a single request refreshes
+         * it, so that an expiring query doesn't send every concurrent request to the API. Published
+         * changes still show immediately, as invalidation starts a new query namespace. 0 disables.
+         */
+        'queryStaleTtl' => (int) env('CONTENTFUL_QUERY_CACHE_STALE_TTL', 3600),
 
         /*
          * Locales to invalidate when removing a single resource from the pool. Derived from the

@@ -9,7 +9,9 @@
         "contentful/rich-text": "^4.0",
         "garethhudson07/aggregate": "^1.2",
         "garethhudson07/api": "^9.6",
-        "nesbot/carbon": "^3.13"
+        "nesbot/carbon": "^3.13",
+        "psr/simple-cache": "^3.0",
+        "symfony/cache": "^7.0 || ^8.0"
     },
     "require-dev": {
         "guzzlehttp/guzzle": "^7.12",

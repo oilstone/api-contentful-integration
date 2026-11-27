@@ -16,6 +16,7 @@ use Oilstone\ApiContentfulIntegration\Clients\Delivery;
 use Oilstone\ApiContentfulIntegration\Clients\Management;
 use Oilstone\ApiContentfulIntegration\Clients\Preview;
 use Oilstone\ApiContentfulIntegration\Integrations\Laravel\Cache\Invalidator;
+use Oilstone\ApiContentfulIntegration\Integrations\Laravel\Cache\StaleWhileRevalidateCache;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\Cache\Adapter\Psr16Adapter;
 
@@ -55,7 +56,7 @@ class Factory
     {
         $options = array_filter([
             'logger' => static::isDebugEnabled() ? Log::getLogger() : null,
-            'guzzle' => static::getHttpClient(),
+            'guzzle' => static::getHttpClient('management'),
         ]);
 
         $context = static::resolveContext('management', $context);
@@ -168,7 +169,7 @@ class Factory
     public static function makeContentfulQueryCachePool(): CacheItemPoolInterface
     {
         return new Psr16Adapter(
-            Invalidator::store(),
+            new StaleWhileRevalidateCache(Invalidator::store(), static::getQueryCacheStaleLifetime()),
             'contentful.q' . Invalidator::queryVersion(),
             static::getQueryCacheLifetime(),
         );
@@ -177,6 +178,11 @@ class Factory
     protected static function getQueryCacheLifetime(): int
     {
         return (int) (Config::get('contentful.cache.queryTtl') ?? 300);
+    }
+
+    protected static function getQueryCacheStaleLifetime(): int
+    {
+        return (int) (Config::get('contentful.cache.queryStaleTtl') ?? 3600);
     }
 
     protected static function getClientOptions(?string $context = null, bool $withCache = false): ClientOptions
@@ -210,10 +216,22 @@ class Factory
         return (bool) (Config::get('contentful.debug') ?? false);
     }
 
-    protected static function getHttpClient(): Client
+    /**
+     * Without timeouts a slow or unreachable API holds the PHP worker until the request's
+     * execution time limit kills it.
+     *
+     * @param  value-of<self::APIS>  $api
+     */
+    protected static function getHttpClient(string $api = 'delivery'): Client
     {
+        $timeout = $api === 'management'
+            ? Config::get('contentful.http.managementTimeout') ?? 30
+            : Config::get('contentful.http.timeout') ?? 10;
+
         return new Client([
             'verify' => Config::get('app.env') !== 'local',
+            'connect_timeout' => (float) (Config::get('contentful.http.connectTimeout') ?? 5),
+            'timeout' => (float) $timeout,
         ]);
     }
 }
